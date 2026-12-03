@@ -20,11 +20,21 @@ except Exception: ENRICH = {}
 def ekey(av):  # match freqdeck's kp(): lowercase + canonical palochka U+04C0
     return av.lower().replace("ӏ", "Ӏ")
 def enrich(w):  # attach dictionary forms/example/synonyms to a {ru,av,...} word
-    e = ENRICH.get(ekey(w["av"]))
-    if not e: return w
+    e = ENRICH.get(ekey(w["av"])) or {}
     o = dict(w)
-    for f in ("forms", "ex", "alts"):
+    for f in ("forms", "ex"):
         if e.get(f) and not o.get(f): o[f] = e[f]
+    # hand-picked synonyms first, each with its own dictionary example,
+    # then the dictionary's automatic ones (up to 3 in all)
+    alts, seen = [], {ekey(w["av"])}
+    for a in (o.get("alts") or []) + (e.get("alts") or []):
+        a = {"av": a} if isinstance(a, str) else dict(a)
+        k = ekey(a["av"])
+        if k in seen: continue
+        seen.add(k)
+        if not a.get("ex") and ENRICH.get(k, {}).get("ex"): a["ex"] = ENRICH[k]["ex"]
+        alts.append(a)
+    if alts: o["alts"] = alts[:3]
     return o
 try:   FREQ = json.load(open(P("data.freq.json"), encoding="utf-8"))
 except Exception: FREQ = []
