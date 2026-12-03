@@ -56,6 +56,19 @@ const exercise = `
   T('onboard', () => { maybeOnboard(); pickGender('f'); pickGender('m'); });
   T('pron', () => { if(!pron('гӀеч').includes('ipa')) throw new Error('pron'); });
   T('cards', () => { renderCards(); buildDeck(); showCard(); flipCard(); gradeCard(1); gradeCard(0); gradeCard(2); });
+  T('arab meaning filter', () => {
+    ['=','≠',''].forEach(v => { arabSemSet(v); buildDeck();
+      if(!deck.length) throw new Error('empty arab deck for '+v);
+      if(v && deck.some(w=>w.sem!==v)) throw new Error('filter leak '+v);
+      showCard(); flipCard(); });
+    for(var i=0;i<50;i++){ if(GEN.arabsame().sem!=='=') throw new Error('arabsame leak'); }
+    arabSemSet(''); arabTopSet(); buildDeck();
+    if(!deck.length || deck.some(w=>!(w.arank<=1000))) throw new Error('top-1000 filter');
+    arabTopSet();
+    var all=(DATA.arab.bands||[]).flatMap(b=>b.words);
+    if(!all.some(w=>w.cog&&w.cog.length)) throw new Error('no same-root links');
+    cmSet('all');
+  });
   ['alpha','phr','voc','gram'].forEach(rt => T('ref '+rt, () => { refTab=rt; renderRef(); }));
   T('vocSearch', () => { refTab='voc'; renderRef(); vocSearch(); });
   T('toggles', () => { toggleIpa(); toggleGender(); toggleGender(); toggleIpa(); });

@@ -1063,34 +1063,51 @@ L(id="local", emoji="🧭", t="Местные падежи: 5 серий", sub="
   ], drill={"gen":"series"})
 
 # ---- C1: arabisms — high-register vocabulary + its Arabic source ------------
+def _A(e):   # tolerate older 8-field tuples: (…, rel[, root[, arank]])
+    e = tuple(e) + ("", 0)[max(0, len(e) - 8):]
+    return e[:10]
+# cards sharing an Arabic root (auto-linked on the back of the card)
+_BYROOT = {}
+for _e in ARAB:
+    _r = _A(_e)[8]
+    if _r and _r != "—": _BYROOT.setdefault(_r, []).append(_e)
 def _arabcard(e):
-    av, ru, ar, tr, orig, form = e
-    return {"ru": ru.split(",")[0].split(";")[0].strip(), "av": n(av),
-            "ar": ar, "tr": tr, "orig": orig, "form": form, "tag": "арабизм"}
+    av, ru, ar, tr, orig, form, sem, rel, root, arank = _A(e)
+    cog = [{"av": n(x[0]), "ru": x[1].split(";")[0], "ar": x[2]} for x in _BYROOT.get(root, []) if x[0] != av]
+    return {"ru": ru.split(",")[0].split(";")[0].strip(), "av": n(av), "full": ru,
+            "ar": ar, "tr": tr, "orig": orig, "form": form, "sem": sem, "tag": "арабизм",
+            **({"root": root} if root and root != "—" else {}),
+            **({"arank": arank} if arank else {}),
+            **({"rel": [{"av": n(a), "ru": r} for a, r in rel]} if rel else {}),
+            **({"cog": cog} if cog else {})}
 ARAB_CARDS = [_arabcard(e) for e in ARAB]      # frequency-sorted
 # card decks divided into frequency bands (lesson shows only the very top)
 ARAB_BANDS = [
-    ("частые · 1–150",   ARAB_CARDS[:150]),
-    ("средние · 151–350", ARAB_CARDS[150:350]),
-    ("редкие · 351+",     ARAB_CARDS[350:]),
+    ("частые · 1–200",   ARAB_CARDS[:200]),
+    ("средние · 201–500", ARAB_CARDS[200:500]),
+    ("редкие · 501+",     ARAB_CARDS[500:]),
 ]
 _TOP = 72                                      # shown in the lesson table
 _arab_rows = "".join(
   f'<tr><td class="v">{n(av)}</td><td>{ru}</td>'
   f'<td dir="rtl" lang="ar" style="font-size:1.15rem">{ar}</td>'
-  f'<td class="az">{tr}{(" · "+orig) if orig else ""}{("<br>"+form) if form else ""}</td></tr>'
-  for (av, ru, ar, tr, orig, form) in ARAB[:_TOP])
+  f'<td class="az">{tr}{(" · <b>≠</b> " if sem=="≠" else " · ")+orig if orig else ""}{("<br>"+form) if form else ""}'
+  f'{("<br>"+" · ".join(n(a)+" «"+r+"»" for a, r in rel[:3])) if rel else ""}</td></tr>'
+  for (av, ru, ar, tr, orig, form, sem, rel, root, arank) in map(_A, ARAB[:_TOP]))
+_N_DRIFT = sum(1 for e in ARAB if e[6] == "≠")
 L(id="arab", emoji="☪️", t="Арабизмы", sub="C1: книжная лексика и её арабский первоисточник",
   teach="""
 <p class="lead">Сотни лет через Коран и науку в аварский вошли <b>арабизмы</b> — они и есть «высокий стиль»:
 на них говорит газета, книга, проповедь. Выучив их, вы <u>одновременно</u> набираете и арабский словарь.</p>
 <div class="callout b"><b>Как читать таблицу:</b> аварское слово · значение · <b>арабский оригинал с огласовкой</b> ·
-транскрипция и (если сместилось) исходный смысл + форма. <b>Если исходный смысл не указан — значит,
-в арабском значение <u>такое же</u>, как в аварском.</b> Например <b>ихванал</b> «братья» — это аварское
+транскрипция, арабский смысл + форма. Знак <b>≠</b> — значение в аварском <u>заметно сместилось</u>
+(после него — что слово значит по‑арабски); без него — значение <b>в целом то же</b>, что в арабском. Например <b>ихванал</b> «братья» — это аварское
 множественное <b>‑ал</b>, надетое на арабское <b>إِخْوَان</b> <i>iḵwān</i>, которое само уже мн. число от <b>أخ</b>
 <i>aḵ</i> «брат» — двойное множественное!</div>
-<div class="callout g"><b>Смысл часто сместился.</b> захӀмат в аварском — «труд, старание», а в арабском
-<b>زَحْمَة</b> <i>zaḥma</i> — «теснота, давка». Слова пришли века назад и «застыли» в старом значении.</div>
+<div class="callout g"><b>Иногда смысл сместился.</b> захӀмат в аварском — «труд, старание», а в арабском
+<b>زَحْمَة</b> <i>zaḥma</i> — «теснота, давка»; талихӀ «счастье» — из <b>طَالِع</b> <i>ṭāliʿ</i> «восходящее светило
+(гороскоп)». Таких слов меньшинство (~%d): в <b>«Картал»</b> их можно отфильтровать — чип
+<b>«✓ то же значение, что в арабском»</b> оставит только слова, которые арабист поймёт без подвоха.</div>
 <div class="callout b"><b>Как узнавать арабизмы.</b> Глаголы из арабского не заимствовались — брали
 <b>отглагольные имена (масдары)</b>: عِلْم <i>ʿilm</i> → гӀелму, فِكْر <i>fikr</i> → пикру, تَأْرِيخ
 <i>taʾrīḵ</i> → тарих. Прилагательные получают классные окончания <b>‑ав/‑ай/‑аб/‑ал</b>:
@@ -1106,7 +1123,7 @@ L(id="arab", emoji="☪️", t="Арабизмы", sub="C1: книжная ле�
 </table>
 <div class="callout b">Учи по частотности: сначала эти, самые ходовые. 100–300 арабизмов — и ты
 понимаешь газету, новости, книги на абстрактные темы.</div>
-""" % (_TOP, _arab_rows),
+""" % (_N_DRIFT, _TOP, _arab_rows),
   words=[_arabcard(e) for e in ARAB[:_TOP]],
   ex=[
    {"t":"mcq","q":"«ихванал» (братья) — как устроено слово?","opts":["араб. мн. iḵwān + авар. мн. ‑ал","чисто аварское","из русского"],"a":0},

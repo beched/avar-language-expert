@@ -348,8 +348,9 @@ const GEN={
  casemix(){return Math.random()<0.5?GEN.cases():GEN.localcase();},
  series(){const s=pick(DATA.series);return {ru:s.ru,av:s.av,tag:'местные падежи'};},
  plur(){const P=[['мальчик→мальчики','васал'],['брат→братья','вацал'],['девочка→девочки','ясал'],['лошадь→лошади','чуял'],['курица→куры','гӀанкӀуял'],['лекарство→лекарства','дараби'],['груша→груши','генаби'],['кошка→кошки','кутул'],['учитель→учителя','мугӀалимзаби'],['друг→друзья','гьудулзаби'],['дом→дома','рукъзал'],['человек→люди','чагӀи'],['мать→матери','улбул'],['корова→коровы','гӀачи'],['голова→головы','бутӀрул'],['нога→ноги','бохдул'],['лиса→лисы','цурдул'],['щека→щёки','кӀаркьаби']];const p=pick(P);return {ru:p[0],av:p[1],tag:'мн. число'};},
- arab(){const pool=(DATA.arab?.bands||[]).flatMap(b=>b.words);const w=pick(pool)||{ru:'',av:''};
-   return {ru:w.ru,av:w.av,ar:w.ar,tr:w.tr,orig:w.orig,form:w.form,tag:'☪️ '+(w.ar||'')+' · '+(w.tr||'')};},
+ arab(sem){const pool=(DATA.arab?.bands||[]).flatMap(b=>b.words).filter(w=>!sem||w.sem===sem);const w=pick(pool)||{ru:'',av:''};
+   return {ru:w.ru,av:w.av,ar:w.ar,tr:w.tr,orig:w.orig,form:w.form,sem:w.sem,rel:w.rel,tag:'☪️ '+(w.ar||'')+' · '+(w.tr||'')};},
+ arabsame(){return GEN.arab('=');},
  converb(){return {...pick([
      {ru:'прочитав (деепр.)',av:'цӀалун'},{ru:'читая (деепр.)',av:'цӀалулаго'},
      {ru:'чтобы прочитать',av:'цӀализелъун'},{ru:'поскольку есть',av:'бугелъул'},
@@ -606,6 +607,7 @@ function renderDrill(){
     key:'L:'+l.id,label:l.t,emoji:l.emoji,
     spec: cumul?{gen:'cumulative',upto:i}:l.drill}));
   const presets=lessonPresets.slice();
+  presets.push({key:'G:arabsame',label:'Арабизмы · то же значение, что в арабском',spec:{gen:'arabsame'},emoji:'☪️'});
   presets.unshift({key:'G:combo',label:'Комбо — всё сразу',spec:{gen:'combo'},emoji:'🎯'});
   presets.unshift({key:'G:all',label:'Все слова',spec:{gen:'vocab',words:[]},emoji:'🎲'});
   // keep the previously-selected chip by key across re-renders / mode switches
@@ -629,7 +631,7 @@ function drSet(key){DR.curKey=key;renderDrill();}
 function drCumul(v){DR.cumul=v;renderDrill();}
 
 /* ---- CARDS (SRS) ---- */
-let deck=[],ci=0,flipped=false,cmode='all',cardDir='ru2av';
+let deck=[],ci=0,flipped=false,cmode='all',cardDir='ru2av',arabSem='',arabTop=false;
 function everyWord(){
   const out=allVocab(); const map=new Map(out.map(w=>[w.av+'|'+w.ru,w]));
   (DATA.arab?.bands||[]).flatMap(b=>b.words).forEach(w=>{const key=w.av+'|'+w.ru;
@@ -655,7 +657,13 @@ function renderCards(){
       ${freqChips}
     </div>
     <div class="chips">
-      ${(DATA.arab?.bands||[]).map((b,i)=>`<span class="chip b ${cmode==='arab:'+i?'on':''}" onclick="cmSet('arab:${i}')">☪️ Арабизмы · ${esc(b.title)} (${b.words.length})</span>`).join('')}
+      ${(DATA.arab?.bands||[]).map((b,i)=>`<span class="chip b ${cmode==='arab:'+i?'on':''}" onclick="cmSet('arab:${i}')">☪️ Арабизмы · ${esc(b.title)} (${arabCount(b.words)})</span>`).join('')}
+    </div>
+    <div class="chips">
+      <span class="chip g ${arabSem===''?'on':''}" onclick="arabSemSet('')">☪️ любое значение</span>
+      <span class="chip g ${arabSem==='='?'on':''}" onclick="arabSemSet('=')">✓ то же значение, что в арабском</span>
+      <span class="chip g ${arabSem==='≠'?'on':''}" onclick="arabSemSet('≠')">≠ значение сместилось</span>
+      <span class="chip g ${arabTop?'on':''}" onclick="arabTopSet()">★ топ‑1000 арабского</span>
     </div>
     <div class="chips">
       ${DATA.themes.map(t=>`<span class="chip ${cmode===t.id?'on':''}" onclick="cmSet('${t.id}')">${t.emoji} ${esc(t.title)}</span>`).join('')}
@@ -664,11 +672,15 @@ function renderCards(){
   buildDeck();showCard();
 }
 function cmSet(m){cmode=m;renderCards();}
+function arabSemOk(w){return (!arabSem||w.sem===arabSem)&&(!arabTop||(w.arank&&w.arank<=1000));}
+function arabTopSet(){arabTop=!arabTop;if(!cmode.startsWith('arab:'))cmode='arab:0';renderCards();}
+function arabCount(ws){return ws.filter(arabSemOk).length;}
+function arabSemSet(v){arabSem=v;if(!cmode.startsWith('arab:'))cmode='arab:0';renderCards();}
 function cardDirSet(d){cardDir=d;flipped=false;renderCards();}
 function buildDeck(){
   let src;
   if(cmode==='all') src=everyWord();
-  else if(cmode.startsWith('arab:')){const bi=+cmode.slice(5);const b=(DATA.arab?.bands||[])[bi];src=(b?.words||[]).map(w=>({...w,tag:'Арабизмы · '+(b?.title||'')}));}
+  else if(cmode.startsWith('arab:')){const bi=+cmode.slice(5);const b=(DATA.arab?.bands||[])[bi];src=(b?.words||[]).filter(arabSemOk).map(w=>({...w,tag:'Арабизмы · '+(b?.title||'')}));}
   else if(cmode.startsWith('freq:')){const L=(DATA.freq||[]).find(x=>'freq:'+x.id===cmode);src=(L?L.words:[]).map(w=>({...w,tag:L?L.title:''}));}
   else src=(DATA.themes.find(t=>t.id===cmode)?.words||[]).map(w=>({...w,tag:cmode}));
   // spaced: prioritise low box
@@ -683,7 +695,15 @@ function cardReveal(c){
     h+=`<div class="divider"></div><div style="font-size:.8rem;color:var(--muted)">арабский первоисточник:</div>`
       +`<div dir="rtl" lang="ar" style="font-size:1.5rem;color:var(--gold)">${esc(c.ar)}</div>`
       +`<div class="az" style="font-size:.85rem">${esc(c.tr)}${c.orig?` — «${esc(c.orig)}»`:''}</div>`
+      +(c.sem==='≠'?`<div style="font-size:.78rem;color:var(--gold)">≠ в аварском значение сместилось</div>`
+        :c.sem==='='?`<div style="font-size:.78rem;color:var(--grn)">✓ значение то же, что в арабском</div>`:'')
       +(c.form?`<div class="az" style="font-size:.75rem;color:var(--muted)">${esc(c.form)}</div>`:'');
+    if(c.full&&c.full!==c.ru) h+=`<div class="az" style="font-size:.8rem;margin-top:4px">значение: ${esc(c.full)}</div>`;
+    if(c.root||c.arank) h+=`<div class="az" style="font-size:.75rem;color:var(--muted)">${c.root?'корень '+esc(c.root):''}${c.root&&c.arank?' · ':''}${c.arank?'в арабском — №'+c.arank+' по частоте':''}</div>`;
+    if(c.cog&&c.cog.length) h+=`<div class="divider"></div><div class="az" style="font-size:.78rem">тот же арабский корень:</div>`
+      +c.cog.map(r=>`<div style="margin-top:2px"><span class="av" style="font-weight:600">${esc(r.av)}</span> <span dir="rtl" lang="ar" style="color:var(--gold)">${esc(r.ar)}</span> <span class="az">— ${esc(r.ru)}</span></div>`).join('');
+    if(c.rel&&c.rel.length) h+=`<div class="divider"></div><div class="az" style="font-size:.78rem">от того же слова:</div>`
+      +c.rel.map(r=>`<div style="margin-top:2px"><span class="av" style="font-weight:600">${esc(r.av)}</span> <span class="az">— ${esc(r.ru)}</span></div>`).join('');
   }
   if(c.ex) h+=`<div class="divider"></div><div class="av" style="font-size:1.05rem">${esc(c.ex.av)}</div><div class="az">${esc(c.ex.ru)}</div>`;
   if(c.forms&&c.forms.length>1) h+=`<div class="divider"></div><div class="az" style="font-size:.78rem">формы: <span class="av" style="font-weight:400">${c.forms.slice(0,6).map(esc).join(' · ')}</span></div>`;
