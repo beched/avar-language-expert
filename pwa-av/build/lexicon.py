@@ -4,7 +4,7 @@
 Hand-curated, DB-verified Avar thematic lexicon for the PWA.
 Each entry: (russian, avar) or (russian, avar, [synonyms]); synonyms are shown
 first on the card, ahead of the ones found automatically in the dictionary. Palochka = Ӏ (U+04C0) everywhere.
-verify_lex.py cross-checks every Avar word against avar.db and flags mismatches.
+verify_lex.py cross-checks every Avar word (and every hand-picked synonym) against avar.db.
 Run:  python3 lexicon.py   -> writes data.lex.json (themes for the app).
 """
 import json, os
@@ -12,6 +12,8 @@ import json, os
 # grammar-attested particles/verb-lemmas not stored as dict headwords (OK to use)
 EXEMPT = {"гьечӏо","вачӏине","гьаниб","гьениб","кин","щиб","щив","киб",
           "кида","чан","щай","цадахъ","бихьинчи","чехь","стол","чай","школа"}
+# colour terms missing from avar.db but listed by Б. М. Атаев (docs/avar_mats.md, list of Avar colour terms)
+EXEMPT |= {"багӏарккараб", "манаршаяб"}
 
 # theme id, title(ru), emoji, [(ru, av), ...]
 THEMES = [

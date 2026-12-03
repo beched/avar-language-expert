@@ -49,4 +49,10 @@ for t in THEMES:
         if status != "OK":
             bad += 1
             print(f"[{t['id']:8s}] {w['ru']:14s} = {w['av']:16s} {status}  glosses={ [g[:30] for g in gl[:3]] }")
+    for w in t["words"]:   # hand-picked synonyms: must at least exist in the dictionary
+        for a in w.get("alts", []):
+            if k(a["av"]) in EXK: continue
+            if check(a["av"], w["ru"])[0] == "NOT_IN_DICT":
+                bad += 1
+                print(f"[{t['id']:8s}] {w['ru']:14s} ~ {a['av']:16s} SYNONYM_NOT_IN_DICT")
 print(f"\n{bad} flagged.")

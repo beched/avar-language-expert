@@ -499,6 +499,10 @@ for eid, fr in sorted(LEMMA_FREQ.items(), key=lambda x: -x[1]):   # common entri
                 a.append(alt_obj(c, terms[0]))
                 if len(a) >= 2: break
             if a: e["alts"] = a
+    # homograph (сон «год» / сон «вчера»): record which meaning these forms and example
+    # belong to, so build.py does not attach them to a card with the other meaning
+    if e and fs and len({FIRSTSENSE.get(x, (0, ""))[1] for _, x in HK_EIDS.get(key, [])}) > 1:
+        e["gl"] = fs[1]
     if e: ENRICH[key] = e
 json.dump(ENRICH, open(os.path.join(HERE, "data.enrich.json"), "w", encoding="utf-8"), ensure_ascii=False)
 print("enrichment entries:", len(ENRICH))

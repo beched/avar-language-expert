@@ -78,9 +78,15 @@ const exercise = `
     cmSet('arab:0'); arabSemSet('≠'); if(ROWS.lsres.list.some(w=>w.sem!=='≠')) throw new Error('list ignores sem filter');
     arabSemSet(''); toggleRow('lsres',0); if(!ROWS.lsres.open.has(0)) throw new Error('row did not open'); moreRows('lsres');
     // any palochka spelling finds the word, also through a synonym or a related form
-    [['гIурччинаб','гӀурччинаб'],['г1урччинаб','гӀурччинаб'],['гьабсагIат','сагӀат'],['سَاعَة','сагӀат']].forEach(([q,av]) => {
+    [['гIурччинаб','гӀурччинаб'],['г1урччинаб','гӀурччинаб'],['гьабсагIат','сагӀат'],['سَاعَة','сагӀат'],['ساعة','сагӀат'],['علم','гӀелму'],['عالم','гӀалим']].forEach(([q,av]) => {
       if(!wordFilter(everyWord(),q).some(w=>w.av===av)) throw new Error('search '+q+' misses '+av); });
     if(wordFilter(everyWord(),'зелёный')[0].av!=='гӀурччинаб') throw new Error('exact match not first');
+    if(wordFilter(everyWord(),'кал').some(w=>w.av==='кӀал')) throw new Error('palochka dropped: кал finds кӀал');
+    if(wordFilter(everyWord(),'ilm').length>20) throw new Error('Latin i/l stripped from transliteration search');
+    // hand-picked synonyms from lexicon.py reach the theme cards and the all-words list
+    var syn=w=>(w&&w.alts||[]).map(a=>typeof a==='string'?a:a.av);
+    if(!syn(DATA.themes.find(t=>t.id==='time').words.find(w=>w.ru==='утро')).includes('рогьел')) throw new Error('theme lost hand-picked synonym');
+    if(!syn(everyWord().find(w=>w.ru==='утро'&&w.av==='радал')).includes('рогьел')) throw new Error('all-words list lost synonyms');
     lsQ=''; cviewSet('cards'); cmSet('all');
   });
   T('toggles', () => { toggleIpa(); toggleGender(); toggleGender(); toggleIpa(); });

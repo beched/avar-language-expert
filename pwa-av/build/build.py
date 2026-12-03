@@ -19,8 +19,13 @@ try:   ENRICH = json.load(open(P("data.enrich.json"), encoding="utf-8"))
 except Exception: ENRICH = {}
 def ekey(av):  # match freqdeck's kp(): lowercase + canonical palochka U+04C0
     return av.lower().replace("ӏ", "Ӏ")
+def same_sense(ru, gloss):  # does a card's Russian share a word stem with a dictionary gloss?
+    stems = lambda s: {x[:4] for x in re.findall(r"[а-яё]+", s.lower().replace("ё", "е"))}
+    return bool(stems(ru) & stems(gloss))
 def enrich(w):  # attach dictionary forms/example/synonyms to a {ru,av,...} word
     e = ENRICH.get(ekey(w["av"])) or {}
+    if e.get("gl") and not same_sense(w["ru"], e["gl"]):
+        e = {}   # homograph: the dictionary forms/example are for the other meaning
     o = dict(w)
     for f in ("forms", "ex"):
         if e.get(f) and not o.get(f): o[f] = e[f]
@@ -1347,7 +1352,7 @@ DATA = {
  "special":  [with_audio(*t) for t in SPECIAL],
  "audio": AUDIO,
  "numbers": [{"av":n(a),"ru":r} for a,r in NUMBERS],
- "themes": [{**t, "words": [enrich({"ru": w["ru"], "av": n(w["av"])}) for w in t["words"]]} for t in LEX],
+ "themes": [{**t, "words": [enrich({"ru": w["ru"], "av": n(w["av"]), **({"alts": w["alts"]} if w.get("alts") else {})}) for w in t["words"]]} for t in LEX],
  "freq": [{"id": L["id"], "title": L["title"],
            "words": [{"av": n(w["av"]), "ru": w["ru"], "pos": w["pos"],
                       **({"alts": w["alts"]} if w.get("alts") else {}),

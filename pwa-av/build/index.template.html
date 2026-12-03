@@ -286,8 +286,8 @@ function acc(){const d=PROG.drill;return d.a?Math.round(100*d.c/d.a):0;}
 /* wordbank of every taught item (for cards) */
 function allVocab(){
   const out=[]; const seen=new Set();
-  DATA.themes.forEach(t=>t.words.forEach(w=>{const k=w.av+'|'+w.ru;if(!seen.has(k)){seen.add(k);out.push({av:w.av,ru:w.ru,tag:t.title});}}));
-  DATA.lessons.forEach(l=>(l.words||[]).forEach(w=>{const k=w.av+'|'+w.ru;if(!seen.has(k)){seen.add(k);out.push({av:w.av,ru:w.ru,tag:l.t});}}));
+  DATA.themes.forEach(t=>t.words.forEach(w=>{const k=w.av+'|'+w.ru;if(!seen.has(k)){seen.add(k);out.push({...w,tag:t.title});}}));
+  DATA.lessons.forEach(l=>(l.words||[]).forEach(w=>{const k=w.av+'|'+w.ru;if(!seen.has(k)){seen.add(k);out.push({...w,tag:l.t});}}));
   return out;
 }
 
@@ -702,7 +702,9 @@ function buildDeck(){
   ci=0;flipped=false;
 }
 /* ---- word lists: search, browse, tap a row to open the full card ---- */
-function wnorm(s){return (s||'').toLowerCase().replace(/[ӏiіl1|!]/g,'').replace(/ё/g,'е');}  // any palochka spelling
+function wnorm(s){return (s||'').toLowerCase().replace(/ё/g,'е')
+  .replace(/([а-яе])[ӏiіl1|!]/g,'$1ӏ')                   // any palochka spelling (гI, г1, гl), only after a Cyrillic letter
+  .replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا');}  // Arabic typed without vowel marks
 function wordHay(w){return wnorm([w.ru,w.av,w.full,w.ar,w.tr,...(w.alts||[]).map(a=>altStr(a).av),
   ...(w.rel||[]).flatMap(r=>[r.av,r.ru]),...(w.forms||[])].join(' \u0001 '));}
 function wordFilter(list,q){const n=wnorm((q||'').trim());if(!n)return list;
@@ -720,7 +722,7 @@ function wordRow(id,w,i,open){const lvl=SRS[w.av+'|'+w.ru]||0;
   const alts=(w.alts||[]).map(altStr).filter(a=>a.av&&a.av!==w.av);
   return `<div class="row tap" onclick="toggleRow('${id}',${i})"><div class="l"><div class="ru">${esc(w.ru)}</div>
       <div class="az">${w.sem==='≠'?'≠ ':''}${esc(w.tag||'')}${lvl?` · ур. ${lvl}`:''}</div></div>
-    <div class="av">${esc(w.av)}${w.ar?` <span dir="rtl" lang="ar" style="color:var(--gold);font-size:.95rem">${esc(w.ar)}</span>`:''}${!open&&alts.length?`<div class="syn">${alts.map(a=>esc(a.av)).join(', ')}</div>`:''}</div></div>
+    <div class="av">${esc(w.av)} ${pron(w.av)}${w.ar?` <span dir="rtl" lang="ar" style="color:var(--gold);font-size:.95rem">${esc(w.ar)}</span>`:''}${!open&&alts.length?`<div class="syn">${alts.map(a=>esc(a.av)).join(', ')}</div>`:''}</div></div>
     ${open?`<div class="rowx">${cardReveal(w)}</div>`:''}`;}
 function toggleRow(id,i){const R=ROWS[id];if(!R)return;R.open.has(i)?R.open.delete(i):R.open.add(i);drawRows(id);}
 function moreRows(id){const R=ROWS[id];if(!R)return;R.limit+=200;drawRows(id);}
