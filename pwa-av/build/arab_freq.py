@@ -6,8 +6,9 @@ Corpus: docs/hakikat.md + avar_wikipedia.md + avar_mats.md + hitinal_avaraze.md 
 avarskiy_sokolenok_2024.md (~1.74M tokens). A card's count = the number of corpus tokens
 belonging to its word family: the root word and its related words (rel), each as stem + Avar
 case/derivation ending, plus every dictionary form (oblique & plural stems: гӀадамал, гӀадамас…)
-with the case endings built on it. Tokens are collected into a set, so nothing counts twice
-(palochka-insensitive).
+with the case endings built on it. Homonym entries are told apart by meaning, and every corpus
+token is owned by exactly one card (best morphological analysis; full ties split), so nothing is
+counted twice anywhere in the deck (palochka-insensitive).
 
 Usage:  python3 arab_freq.py            # report only
         python3 arab_freq.py --write    # rewrite arabisms.py in frequency order
@@ -61,14 +62,41 @@ DB = os.path.join(ROOT, "avar.db")
 OBL = re.compile(r"^(|ул|е|да|де|даса|дасан|дехун|ухъ|ухъе|ухъа|ухъан|улъ|улъе|улъа|гун|ги|цин|алда|алъ)$")
 
 
-def dict_forms():
-    """normalized headword -> all dictionary forms (incl. oblique & plural stems)"""
+def _words(t):
+    """content words of a Russian gloss, cut to a 5-letter stem for loose matching"""
+    return {w[:5] for w in re.findall(r"[а-яё]{4,}", (t or "").lower())}
+
+
+def dict_entries():
+    """normalized headword -> [(forms, sense words)] — one item per dictionary ENTRY, so the forms of
+    an unrelated homonym (мал «скотина» vs мал «имущество», хӀалал «халяль» vs хӀалал pl. of хӀал)
+    can be told apart by meaning"""
     import sqlite3
-    out = collections.defaultdict(set)
     con = sqlite3.connect(DB)
-    for hw, form in con.execute(
-            "SELECT e.headword, f.form FROM forms f JOIN entries e ON e.id = f.entry_id"):
-        out[norm(hw)].add(norm(form))
+    hw, forms, senses = {}, collections.defaultdict(set), collections.defaultdict(str)
+    for eid, h in con.execute("SELECT id, headword FROM entries"):
+        hw[eid] = norm(h)
+    for eid, f in con.execute("SELECT entry_id, form FROM forms"):
+        forms[eid].add(norm(f))
+    for eid, t in con.execute("SELECT entry_id, ru_text FROM senses"):
+        senses[eid] += " " + (t or "")
+    out = collections.defaultdict(list)
+    for eid, h in hw.items():
+        out[h].append((forms[eid], _words(senses[eid])))
+    return out
+
+
+def forms_for(word, gloss, entries):
+    """dictionary forms of `word` in the sense `gloss`: the only entry, or the entries whose senses
+    share a word with the gloss; none if the homonyms can't be told apart"""
+    es = entries.get(norm(word), [])
+    if len(es) == 1:
+        return es[0][0]
+    g = _words(gloss)
+    out = set()
+    for fs, ws in es:
+        if g & ws:
+            out |= fs
     return out
 
 
@@ -81,28 +109,80 @@ def oblique_stems(form):
     return st
 
 
-def family_tokens(entry, toks, forms):
-    """every corpus token that belongs to the card: root word, its related words (rel), all their
-    dictionary forms and the case forms built on them. A set, so nothing is counted twice and
-    nothing is lost to stem alternations (гӀадан ~ гӀадамал, рукну ~ рукнаби)."""
-    words = [entry[0]] + [r[0] for r in (entry[7] if len(entry) > 7 else ())]
-    stems, obl = set(), set()
-    for w in words:
+def family(entry, entries):
+    """the card's word family: [(stem, augment, dictionary forms)] for the root word and its rel words.
+    augment = the oblique-stem increment the dictionary ergative shows (хӀал → хӀал‑ал‑лъ ⇒ ‑ал‑), so
+    хӀалалда parses as хӀал‑ал‑да, not as хӀалал‑да."""
+    words = [(entry[0], entry[1])] + list(entry[7] if len(entry) > 7 else ())
+    fam = []
+    for w, gloss in words:
         wn = norm(w)
-        stems.add(wn)
-        for f in forms.get(wn, ()):
+        fs = forms_for(w, gloss, entries) | {wn}
+        aug = None
+        for f in fs:
+            if f.startswith(wn) and f.endswith("лъ") and len(f) > len(wn) + 1:
+                aug = f[len(wn):-2]
+                break
+        fam.append((wn, aug, fs))
+    return fam
+
+
+def claims(fam, toks):
+    """token -> score of this card's best analysis of it:
+    (3 exact dictionary form | 2 oblique stem + case ending | 1 stem + ending, augment-consistent bonus,
+    stem length)"""
+    out = {}
+    exact = set().union(*(fs for _, _, fs in fam))
+    obl = set()
+    for wn, _, fs in fam:
+        for f in fs:
             if f != wn:
                 obl |= oblique_stems(f)
-    hit = set()
-    for t, c in toks:
-        for st in stems:
-            if t.startswith(st) and SUF.match(t[len(st):]):
-                hit.add(t); break
+    for t, _ in toks:
+        best = None
+        if t in exact:
+            best = (3, 1, len(t))
         else:
             for st in obl:
                 if t.startswith(st) and OBL.match(t[len(st):]):
-                    hit.add(t); break
-    return hit
+                    sc = (2, 1, len(st))
+                    best = max(best, sc) if best else sc
+            if not best:
+                for wn, aug, _ in fam:
+                    if t.startswith(wn) and SUF.match(t[len(wn):]):
+                        rest = t[len(wn):]
+                        ok = 1 if (aug is None or rest.startswith(aug) or not rest or
+                                   rest.startswith(("аб", "ав", "ай", "ал", "ия", "лъ", "ги", "го", "цин"))) else 0
+                        sc = (1, ok, len(wn))
+                        best = max(best, sc) if best else sc
+        if best:
+            out[t] = best
+    return out
+
+
+def frequencies(arab, cnt, entries):
+    """corpus frequency per card. Each token goes to the card with the best analysis of it (see claims);
+    a full tie splits the token evenly — so no token is ever counted twice across the deck."""
+    fams = {e[0]: family(e, entries) for e in arab}
+    pre = set()
+    for fam in fams.values():
+        for wn, _, fs in fam:
+            pre.add(wn[:2])
+            for f in fs:
+                for st in oblique_stems(f):
+                    pre.add(st[:2])       # suppletive oblique stems (ханжар ~ хунжрул) start differently
+    toks = [(t, c) for t, c in cnt.items() if t[:2] in pre]
+    best = collections.defaultdict(list)
+    for av, fam in fams.items():
+        for t, sc in claims(fam, toks).items():
+            best[t].append((sc, av))
+    freq = collections.Counter({e[0]: 0 for e in arab})
+    for t, cl in best.items():
+        top = max(sc for sc, _ in cl)
+        owners = [av for sc, av in cl if sc == top]
+        for av in owners:
+            freq[av] += cnt[t] / len(owners)
+    return {av: round(v) for av, v in freq.items()}
 
 
 def fmt(x):
@@ -117,11 +197,7 @@ def main():
     src = open(SRC, encoding="utf-8").read()
     arab = load_arab(src)
     cnt = corpus_counts()
-    # only tokens that could belong to some card: prefilter by first 2 letters
-    pre = {norm(w)[:2] for e in arab for w in [e[0]] + [r[0] for r in (e[7] if len(e) > 7 else ())]}
-    toks = [(t, c) for t, c in cnt.items() if t[:2] in pre]
-    forms = dict_forms()
-    freq = {e[0]: sum(cnt[t] for t in family_tokens(e, toks, forms)) for e in arab}
+    freq = frequencies(arab, cnt, dict_entries())
 
     old = {e[0]: i for i, e in enumerate(arab)}
     # ties keep the previous (hand-curated) relative order

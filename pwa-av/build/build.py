@@ -1063,8 +1063,13 @@ L(id="local", emoji="🧭", t="Местные падежи: 5 серий", sub="
   ], drill={"gen":"series"})
 
 # ---- C1: arabisms — high-register vocabulary + its Arabic source ------------
-def _A(e):   # tolerate older 8-field tuples: (…, rel[, root[, arank]])
-    e = tuple(e) + ("", 0)[max(0, len(e) - 8):]
+_DEFAULTS = ((), "", 0)       # rel, root, arank
+def _A(e):   # tolerate shorter tuples: (av, ru, ar, tr, orig, form, sem[, rel[, root[, arank]]])
+    e = tuple(e)
+    if len(e) < 7: raise ValueError(f"arabism {e[:1]}: needs at least 7 fields")
+    e = e + _DEFAULTS[len(e) - 7:]
+    for a, r in e[7]:
+        if not a or not r: raise ValueError(f"arabism {e[0]}: rel entry ({a!r}, {r!r}) is incomplete")
     return e[:10]
 # cards sharing an Arabic root (auto-linked on the back of the card)
 _BYROOT = {}
