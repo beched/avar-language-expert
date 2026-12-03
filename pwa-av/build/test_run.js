@@ -71,6 +71,18 @@ const exercise = `
   });
   ['alpha','phr','voc','gram'].forEach(rt => T('ref '+rt, () => { refTab=rt; renderRef(); }));
   T('vocSearch', () => { refTab='voc'; renderRef(); vocSearch(); });
+  T('word lists', () => {
+    cviewSet('list');
+    ['all','arab:0','colors'].concat((DATA.freq||[]).map(L=>'freq:'+L.id)).forEach(m => { cmSet(m);
+      if(!ROWS.lsres || !ROWS.lsres.list.length) throw new Error('empty list '+m); });
+    cmSet('arab:0'); arabSemSet('≠'); if(ROWS.lsres.list.some(w=>w.sem!=='≠')) throw new Error('list ignores sem filter');
+    arabSemSet(''); toggleRow('lsres',0); if(!ROWS.lsres.open.has(0)) throw new Error('row did not open'); moreRows('lsres');
+    // any palochka spelling finds the word, also through a synonym or a related form
+    [['гIурччинаб','гӀурччинаб'],['г1урччинаб','гӀурччинаб'],['гьабсагIат','сагӀат'],['سَاعَة','сагӀат']].forEach(([q,av]) => {
+      if(!wordFilter(everyWord(),q).some(w=>w.av===av)) throw new Error('search '+q+' misses '+av); });
+    if(wordFilter(everyWord(),'зелёный')[0].av!=='гӀурччинаб') throw new Error('exact match not first');
+    lsQ=''; cviewSet('cards'); cmSet('all');
+  });
   T('toggles', () => { toggleIpa(); toggleGender(); toggleGender(); toggleIpa(); });
   T('finishLesson', () => finishLesson(DATA.lessons[0].id));
   T('drillJump', () => drillJump('L:'+DATA.lessons[1].id, DATA.lessons[1].t));

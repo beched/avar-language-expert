@@ -72,6 +72,9 @@ section.view.on{display:block;animation:fade .22s ease}
 .row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:var(--card);padding:9px 12px}
 .row .l{min-width:0}.row .ru{font-size:.9rem}.row .ipa{font-size:.8rem}
 .row .av{font-size:1.2rem;text-align:right}
+.row.tap{cursor:pointer;grid-template-columns:minmax(0,1fr) minmax(0,auto)}.row.tap .av{overflow-wrap:anywhere}.row.tap .syn{font-size:.78rem;color:var(--muted);text-align:right}
+.rowlist{min-width:0}.rowx{overflow-wrap:anywhere}.row.tap:active{background:var(--card2)}
+.rowx{background:var(--card2);padding:8px 14px 12px;border-top:1px dashed var(--line)}
 .row.head{background:var(--card2);color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.5px}
 .tag{display:inline-block;font-size:.62rem;padding:1px 6px;border-radius:5px;background:var(--card2);color:var(--muted);border:1px solid var(--line);margin-left:6px;vertical-align:middle}
 
@@ -631,11 +634,13 @@ function drSet(key){DR.curKey=key;renderDrill();}
 function drCumul(v){DR.cumul=v;renderDrill();}
 
 /* ---- CARDS (SRS) ---- */
-let deck=[],ci=0,flipped=false,cmode='all',cardDir='ru2av',arabSem='',arabTop=false;
+let deck=[],ci=0,flipped=false,cmode='all',cardDir='ru2av',arabSem='',arabTop=false,cview=S.cview||'cards',lsQ='';
 function everyWord(){
   const out=allVocab(); const map=new Map(out.map(w=>[w.av+'|'+w.ru,w]));
   (DATA.arab?.bands||[]).flatMap(b=>b.words).forEach(w=>{const key=w.av+'|'+w.ru;
-    if(!map.has(key)){map.set(key,{...w,tag:'арабизм'});out.push({...w,tag:'арабизм'});}});
+    const e=map.get(key);
+    if(e){ for(const f in w) if(e[f]==null||e[f]==='') e[f]=w[f]; }   // a lesson word that is also an arabism gets its Arabic side
+    else { const n={...w,tag:'арабизм'}; map.set(key,n); out.push(n); }});
   (DATA.freq||[]).forEach(L=>L.words.forEach(w=>{const key=w.av+'|'+w.ru;
     const e=map.get(key);
     if(e){ if(w.ex&&!e.ex)e.ex=w.ex; if(w.forms&&!e.forms)e.forms=w.forms; if(w.alts&&!e.alts)e.alts=w.alts; }
@@ -649,8 +654,10 @@ function renderCards(){
     <p class="lead">По частотности (реальный аварский, без русских заимствований) или по темам.
     На обороте — синонимы, формы и пример из словаря.</p>
     <div class="chips">
-      <span class="chip b ${cardDir==='ru2av'?'on':''}" onclick="cardDirSet('ru2av')">Рус → Авар</span>
-      <span class="chip b ${cardDir==='av2ru'?'on':''}" onclick="cardDirSet('av2ru')">Авар → Рус</span>
+      <span class="chip b ${cview==='cards'?'on':''}" onclick="cviewSet('cards')">🎴 Карточки</span>
+      <span class="chip b ${cview==='list'?'on':''}" onclick="cviewSet('list')">📋 Список</span>
+      ${cview==='cards'?`<span class="chip b ${cardDir==='ru2av'?'on':''}" onclick="cardDirSet('ru2av')">Рус → Авар</span>
+      <span class="chip b ${cardDir==='av2ru'?'on':''}" onclick="cardDirSet('av2ru')">Авар → Рус</span>`:''}
     </div>
     <div class="chips">
       <span class="chip ${cmode==='all'?'on':''}" onclick="cmSet('all')">Все слова</span>
@@ -668,25 +675,55 @@ function renderCards(){
     <div class="chips">
       ${DATA.themes.map(t=>`<span class="chip ${cmode===t.id?'on':''}" onclick="cmSet('${t.id}')">${t.emoji} ${esc(t.title)}</span>`).join('')}
     </div>
-    <div id="cardbox"></div>`;
-  buildDeck();showCard();
+    ${cview==='list'?`<input type="text" id="lsq" placeholder="Поиск в списке (рус., авар., араб.)…" oninput="lsSearch()" value="${esc(lsQ)}" style="margin:6px 0 10px">
+      <div id="lsres"></div>`:'<div id="cardbox"></div>'}`;
+  if(cview==='list') lsSearch(); else {buildDeck();showCard();}
 }
+function cviewSet(v){cview=v;S.cview=v;save();renderCards();}
+function lsSearch(){const q=$('lsq');if(q)lsQ=q.value;wordRows('lsres',wordFilter(deckSource(),lsQ),200);}
 function cmSet(m){cmode=m;renderCards();}
 function arabSemOk(w){return (!arabSem||w.sem===arabSem)&&(!arabTop||(w.arank&&w.arank<=1000));}
 function arabTopSet(){arabTop=!arabTop;if(!cmode.startsWith('arab:'))cmode='arab:0';renderCards();}
 function arabCount(ws){return ws.filter(arabSemOk).length;}
 function arabSemSet(v){arabSem=v;if(!cmode.startsWith('arab:'))cmode='arab:0';renderCards();}
 function cardDirSet(d){cardDir=d;flipped=false;renderCards();}
-function buildDeck(){
+function deckSource(){  // the selected set in its natural order (frequency / theme order)
   let src;
   if(cmode==='all') src=everyWord();
   else if(cmode.startsWith('arab:')){const bi=+cmode.slice(5);const b=(DATA.arab?.bands||[])[bi];src=(b?.words||[]).filter(arabSemOk).map(w=>({...w,tag:'Арабизмы · '+(b?.title||'')}));}
   else if(cmode.startsWith('freq:')){const L=(DATA.freq||[]).find(x=>'freq:'+x.id===cmode);src=(L?L.words:[]).map(w=>({...w,tag:L?L.title:''}));}
-  else src=(DATA.themes.find(t=>t.id===cmode)?.words||[]).map(w=>({...w,tag:cmode}));
+  else {const t=DATA.themes.find(t=>t.id===cmode);src=(t?.words||[]).map(w=>({...w,tag:t?t.emoji+' '+t.title:cmode}));}
+  return src;
+}
+function buildDeck(){
+  const src=deckSource();
   // spaced: prioritise low box
   deck=shuffle(src).sort((a,b)=>(SRS[a.av+'|'+a.ru]||0)-(SRS[b.av+'|'+b.ru]||0));
   ci=0;flipped=false;
 }
+/* ---- word lists: search, browse, tap a row to open the full card ---- */
+function wnorm(s){return (s||'').toLowerCase().replace(/[ӏiіl1|!]/g,'').replace(/ё/g,'е');}  // any palochka spelling
+function wordHay(w){return wnorm([w.ru,w.av,w.full,w.ar,w.tr,...(w.alts||[]).map(a=>altStr(a).av),
+  ...(w.rel||[]).flatMap(r=>[r.av,r.ru]),...(w.forms||[])].join(' \u0001 '));}
+function wordFilter(list,q){const n=wnorm((q||'').trim());if(!n)return list;
+  const rank=w=>{const a=wnorm(w.av),b=wnorm(w.ru);
+    return (a===n||b===n||b.split(/[,;\/ ]+/).includes(n))?0:(a.startsWith(n)||b.startsWith(n))?1:2;};
+  return list.filter(w=>wordHay(w).includes(n)).map((w,i)=>[rank(w),i,w]).sort((x,y)=>x[0]-y[0]||x[1]-y[1]).map(x=>x[2]);}
+const ROWS={};
+function wordRows(id,list,limit){ROWS[id]={list,limit,open:new Set()};drawRows(id);}
+function drawRows(id){const R=ROWS[id],el=$(id);if(!R||!el)return;
+  const shown=R.list.slice(0,R.limit);
+  el.innerHTML=`<div class="note">${R.list.length} слов${R.list.length>shown.length?` · показаны первые ${shown.length}`:''} · нажми на слово, чтобы открыть карточку</div>
+    <div class="rowlist">${shown.map((w,i)=>wordRow(id,w,i,R.open.has(i))).join('')}</div>
+    ${R.list.length>shown.length?`<div class="btnrow"><button class="btn" onclick="moreRows('${id}')">Показать ещё</button></div>`:''}`;}
+function wordRow(id,w,i,open){const lvl=SRS[w.av+'|'+w.ru]||0;
+  const alts=(w.alts||[]).map(altStr).filter(a=>a.av&&a.av!==w.av);
+  return `<div class="row tap" onclick="toggleRow('${id}',${i})"><div class="l"><div class="ru">${esc(w.ru)}</div>
+      <div class="az">${w.sem==='≠'?'≠ ':''}${esc(w.tag||'')}${lvl?` · ур. ${lvl}`:''}</div></div>
+    <div class="av">${esc(w.av)}${w.ar?` <span dir="rtl" lang="ar" style="color:var(--gold);font-size:.95rem">${esc(w.ar)}</span>`:''}${!open&&alts.length?`<div class="syn">${alts.map(a=>esc(a.av)).join(', ')}</div>`:''}</div></div>
+    ${open?`<div class="rowx">${cardReveal(w)}</div>`:''}`;}
+function toggleRow(id,i){const R=ROWS[id];if(!R)return;R.open.has(i)?R.open.delete(i):R.open.add(i);drawRows(id);}
+function moreRows(id){const R=ROWS[id];if(!R)return;R.limit+=200;drawRows(id);}
 function altStr(a){return (typeof a==='string')?{av:a}:a;}   // back-compat
 function cardReveal(c){
   // rich back of the card: pronunciation, usage example, forms, synonyms (each with its example)
@@ -791,11 +828,7 @@ function renderRefBody(){const b=$('refbody');
     b.innerHTML=gramHTML();
   }
 }
-function vocSearch(){const q=($('vocq')?.value||'').trim().toLowerCase();
-  const all=everyWord();const norm=s=>s.toLowerCase().replace(/[Ӏ]/g,'');
-  const res=all.filter(w=>!q||norm(w.ru).includes(norm(q))||norm(w.av).includes(norm(q))).slice(0,120);
-  $('vocres').innerHTML=`<div class="note">${res.length} слов</div><div class="rowlist">${res.map(w=>`<div class="row"><div class="l"><div class="ru">${esc(w.ru)}</div><div class="az">${esc(w.tag||'')}</div></div><div class="av">${esc(w.av)}${w.alts&&w.alts.length?`<span class="az">, ${w.alts.map(a=>esc(altStr(a).av)).join(', ')}</span>`:''} ${pron(w.av)}</div></div>`).join('')}</div>`;
-}
+function vocSearch(){wordRows('vocres',wordFilter(everyWord(),$('vocq')?.value||''),200);}
 function gramHTML(){return `
   <div class="hd"><span class="n">1</span><b>Классы (роды)</b></div>
   <table class="vguide">
