@@ -1343,7 +1343,7 @@ EXTRA = {
  "plur": [
    {"t":"build","q":"«Это мальчики»","ans":"Дол васал руго","extra":["вуго","вас"]},
    {"t":"type","q":"«кошки» (кету → …)","ans":"кутул"},
-   {"t":"mcq","k":"gap","q":"Дол лъимал ___ — «Это дети»","opts":["руго","буго","вуго"],"a":0},
+   {"t":"mcq","k":"gap","q":"Дол генаби ___ — «Это груши»","opts":["руго","буго","вуго"],"a":0},
  ],
  "greet": [
    {"t":"build","q":"«Меня зовут Муса»","ans":"Дида цӀар Муса буго","extra":["Дуда","щиб"]},
@@ -1545,7 +1545,11 @@ def fill_exercises(minn=10):
             return {"t": "mcq", "q": "Как сказать «%s»?" % w["ru"], "opts": opts, "a": 0}
         def mcq_av2ru(w, k):
             own = [x for x in words if x["ru"] != w["ru"] and _nrm(x["av"]) != _nrm(w["av"])]
-            rus = [x["ru"] for x in (own if len(own) >= 2 else pool) if x["ru"] != w["ru"] and _nrm(x["av"]) != _nrm(w["av"])]
+            def _close(a, b):   # «или же» vs «или же (коротко)»: both would be right
+                a, b = a.lower().split(" (")[0], b.lower().split(" (")[0]
+                return a in b or b in a
+            rus = [x["ru"] for x in (own if len(own) >= 2 else pool)
+                   if x["ru"] != w["ru"] and _nrm(x["av"]) != _nrm(w["av"]) and not _close(x["ru"], w["ru"])]
             if len(rus) < 2: return None
             d1 = rus[(li * 3 + k) % len(rus)]; d2 = rus[(li * 3 + 2 * k + 1) % len(rus)]
             if d2 == d1: d2 = next(r for r in rus if r != d1)
