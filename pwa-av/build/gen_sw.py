@@ -109,6 +109,31 @@ self.addEventListener('message', e => {
   }
 });
 
+// The page itself: network first, so an online visit always gets the latest
+// version (cache-first kept showing an old copy until the background update
+// finished). Offline, or if the network is slower than 4 s, use the saved copy.
+async function networkFirst(request, fallbackUrl) {
+  const cachedP = caches.match(request, { ignoreSearch: true, ignoreVary: true })
+    .then(r => r || caches.match(fallbackUrl));
+  const netP = fetch(request, { cache: 'no-store' }).then(res => {
+    if (res && res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE).then(c => c.put(fallbackUrl, copy)).catch(() => {});
+    }
+    return res;
+  });
+  const timeout = new Promise(r => setTimeout(r, 4000));
+  try {
+    const res = await Promise.race([netP, timeout.then(() => cachedP)]);
+    if (res) return res;
+    return await netP;
+  } catch (e) {
+    const cached = await cachedP;
+    if (cached) return cached;
+    return new Response('', { status: 504, statusText: 'Offline' });
+  }
+}
+
 async function cacheFirst(request, fallbackUrl) {
   const cached = await caches.match(request, { ignoreSearch: true, ignoreVary: true });
   if (cached) return cached;
@@ -131,8 +156,8 @@ async function cacheFirst(request, fallbackUrl) {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  // Navigations always resolve to the cached app shell when the network is gone.
-  if (req.mode === 'navigate') { e.respondWith(cacheFirst(req, OFFLINE_URL)); return; }
+  // Navigations: fresh page when online, the cached app shell when the network is gone.
+  if (req.mode === 'navigate') { e.respondWith(networkFirst(req, OFFLINE_URL)); return; }
   if (new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(cacheFirst(req, null));
 });
