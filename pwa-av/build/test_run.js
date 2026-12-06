@@ -42,6 +42,23 @@ const exercise = `
   var T = globalThis.__T;
   ['home','lessons','drill','cards','ref'].forEach(t => T('go '+t, () => go(t)));
   DATA.lessons.forEach(l => T('openLesson '+l.id, () => openLesson(l.id)));
+  DATA.lessons.forEach(l => T('exercises '+l.id, () => {
+    Object.keys(EXS).forEach(k => delete EXS[k]); openLesson(l.id);
+    Object.keys(EXS).forEach(eid => { const x = EXS[eid];
+      if (x.t === 'build') {            // pick the right tiles in order -> must be judged correct
+        const used = new Set(); x.picked = tokens(x.ans).map(t => { const k = x.pool.findIndex((p, i) => !used.has(i) && p === t);
+          if (k < 0) throw new Error('tile missing: ' + t + ' in ' + x.ans); used.add(k); return k; });
+        if (normPhrase(x.picked.map(k => x.pool[k]).join(' ')) !== normPhrase(x.ans)) throw new Error('build mismatch ' + x.ans);
+        buildCheck(eid); if (!x.done) throw new Error('build not done');
+      } else if (x.t === 'type') {
+        if (!normPhrase(x.ans)) throw new Error('empty type answer');
+        if (normPhrase(x.ans.replace(/Ӏ/g, 'I')) !== normPhrase(x.ans)) throw new Error('palochka variant not accepted: ' + x.ans);
+      } else if (x.t === 'match') {
+        x.pairs.forEach((p, k) => { matchTap(eid, 'l', k); matchTap(eid, 'r', k); });
+        if (!x.done || x.miss) throw new Error('match failed ' + JSON.stringify(x.pairs));
+      }
+    });
+  }));
   Object.keys(GEN).forEach(g => T('GEN.'+g, () => {
     for (var i=0;i<50;i++){ var r = g==='vocab'?GEN.vocab(allVocab()):GEN[g]();
       if(!r || r.av==null || r.ru==null) throw new Error('bad result '+JSON.stringify(r)); }

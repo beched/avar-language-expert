@@ -126,6 +126,16 @@ section.view.on{display:block;animation:fade .22s ease}
 .opt.correct{background:var(--grn);color:#052;border-color:var(--grn)}
 .opt.wrong{background:var(--red);color:#fff;border-color:var(--red)}
 .feedback{margin:6px 0;font-weight:600}.feedback.ok{color:var(--grn)}.feedback.no{color:var(--red)}
+.exk{font-size:.62rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:3px}
+.tiles{display:flex;flex-wrap:wrap;gap:6px;min-height:42px;margin:6px 0;padding:6px;border-radius:11px}
+.tiles.ansz{border:1px dashed var(--line);background:var(--bg2)}
+.tile{background:var(--card2);border:1px solid var(--line);color:var(--av);border-radius:9px;padding:8px 11px;font-size:1rem;cursor:pointer;font-family:inherit;font-weight:600}
+.tile.ok{background:var(--grn);color:#052;border-color:var(--grn)}.tile.bad{background:var(--red);color:#fff;border-color:var(--red)}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mgrid .opt{margin:0;padding:10px 11px;font-size:.95rem}
+.opt.sel{border-color:var(--blue);background:#1d3552}.opt.done{opacity:.55;cursor:default}
+.rtext{background:var(--bg2);border-radius:11px;padding:10px 12px;margin:6px 0;line-height:1.5}
+.rtext .ru{display:none;color:var(--muted);font-size:.86rem;margin-bottom:4px}.rtext.tr .ru{display:block}
 
 .flash{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:34px 16px;margin:10px 0;text-align:center;min-height:160px;display:flex;flex-direction:column;justify-content:center;gap:8px;cursor:pointer}
 .flash .kind{font-size:.66rem;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
@@ -323,9 +333,11 @@ const GEN={
  want(){if(Math.random()<0.5){const v=pick(DATA.verbs.filter(v=>v.tr));
      return {ru:'Я хочу '+v.objRu,av:'Дие '+v.obj+' бокьун буго',tag:'хочу'};}
    const v=pick(DATA.verbs);return {ru:'Я умею '+v.ru,av:'Дида '+v.inf+' кӀола',tag:'могу'};},
- neg(){if(Math.random()<0.5){const cls=pick(['I','II','III']);const w=pick(P[cls]);
+ neg(){const r=Math.random();if(r<0.4){const cls=pick(['I','II','III']);const w=pick(P[cls]);
      return {ru:cap(w.ru)+' отсутствует (нет)',av:cap(w.av)+' гьечӀо',tag:'нет'};}
-   const v=pick(DATA.verbs);return {ru:'Я не '+v.presRu,av:'Дун '+v.pres+'ро',tag:'‑ро'};},
+   const v=pick(DATA.verbs.filter(x=>x.tr));
+   if(r<0.75)return {ru:'Я не '+v.presRu+' '+v.objRu,av:'Дица '+v.obj+' '+v.pres+'ро',tag:'‑ро'};
+   const w=pick(DATA.verbs.filter(x=>x.neg_past));return {ru:'Я не '+w.pastRu.replace('(а)','')+' '+w.objRu+' (прош.)',av:'Дица '+w.obj+' '+w.neg_past,tag:'‑чӀо'};},
  past(){if(Math.random()<0.55){const c=selfCls();
      return {ru:'Я '+(S.gender==='f'?'пришла':'пришёл'),av:'Дун '+(c==='II'?'ячӀана':'вачӀана'),tag:'прош. время'};}
    const v=pick(DATA.verbs.filter(v=>v.tr));return {ru:'Я '+v.pastRu+' '+v.objRu,av:'Дица '+v.obj+' '+v.past,tag:'прош. время'};},
@@ -362,8 +374,9 @@ const GEN={
  quest(){const g=pick([{ru:'что?',av:'щиб?'},{ru:'кто? (о мужчине)',av:'щив?'},{ru:'кто? (о женщине)',av:'щий?'},
      {ru:'где?',av:'киб?'},{ru:'когда?',av:'кида?'},{ru:'как?',av:'кин?'},{ru:'почему?',av:'щай?'},{ru:'сколько?',av:'чан?'}]);
    return {...g,tag:'вопрос'};},
- place(){const g=pick([{ru:'здесь',av:'гьаниб'},{ru:'там',av:'гьениб'},{ru:'сюда',av:'гьанибе'},{ru:'туда',av:'гьанире'},
-     {ru:'Я иду',av:'Дун ине'},{ru:'Она идёт',av:'Дой ине'}]);return {...g,tag:'место'};},
+ place(){const g=pick([{ru:'здесь',av:'гьаниб'},{ru:'там',av:'гьениб'},{ru:'сюда (вещь)',av:'гьанибе'},{ru:'туда',av:'гьенибе'},
+     {ru:'Я иду',av:'Дун уна'},{ru:'Она идёт',av:'Дой уна'},{ru:'Я иду (прямо сейчас, м.)',av:'Дун унев вуго'},
+     {ru:'Иди сюда! (мальчику)',av:'Гьаниве вачӀа!'},{ru:'вверх, наверх',av:'эхеде'},{ru:'вниз',av:'эхебе'}]);return {...g,tag:'место'};},
  loan(){return {...pick([
      {ru:'Я хочу проверить (провер‑изе)',av:'Дие проверизе бокьун буго'},
      {ru:'Я хочу погуглить (гугл‑изе)',av:'Дие гуглизе бокьун буго'},
@@ -373,6 +386,39 @@ const GEN={
      {ru:'что написано? (написано ли)',av:'Щиб хъван бугебали?'},
      {ru:'например',av:'масала'},{ru:'но, однако',av:'амма'},{ru:'или',av:'яги'},
      {ru:'потом, затем',av:'цинги'},{ru:'конечно',av:'узухъда'},{ru:'поэтому, значит',av:'гьединлъидал'}]),tag:'заимствования'};},
+ part(){return {...pick([
+     {ru:'Что же тебе нужно? (‑ха)',av:'Щибха дуе къваригӀараб?'},{ru:'Даже Омар был (‑цин)',av:'ГӀумарцин вукӀана'},
+     {ru:'И град выпал (‑ги)',av:'ЦӀерги бана'},{ru:'Книгу что ли купил? (‑ищ)',av:'ТӀехьищ дуца босараб?'},
+     {ru:'Это ведь твой брат, не так ли?',av:'Дур вац гурищ дов?'},{ru:'да? правда?',av:'уйищ?'},
+     {ru:'конечно! (да же!)',av:'у ха!'},{ru:'в самом деле, точно',av:'унго'},
+     {ru:'Сказал, что надо прийти (‑илан)',av:'ВачӀине кколоилан абуна'},{ru:'около тысячи человек (‑гӀан)',av:'АзаргогӀан чи'},
+     {ru:'понемногу (‑ккун)',av:'дагь-дагьккун'}]),tag:'частицы'};},
+ conj(){return {...pick([
+     {ru:'корова и телёнок (ва)',av:'гӀака ва бече'},{ru:'я и ты (‑ги)',av:'дунги мунги'},{ru:'брат и сестра (‑ги)',av:'вацги яцги'},
+     {ru:'с братом',av:'вацгун'},{ru:'или я, или ты',av:'я дун, я мун'},{ru:'как он',av:'дов гӀадин'},
+     {ru:'потому что',av:'щайгурелъул'},{ru:'из-за этого',av:'гьеб сабаблъун'},
+     {ru:'Иди, но быстро возвращайся',av:'Мун а, амма хехго вусса'}]),tag:'союзы'};},
+ kids1(){return {...pick([
+     {ru:'Иди сюда! (мальчику)',av:'Гьаниве вачӀа!'},{ru:'Иди сюда! (девочке)',av:'Гьание ячӀа!'},
+     {ru:'Идите сюда! (детям)',av:'Гьанире рачӀа!'},{ru:'Иди быстрее! (мальчику)',av:'Хехго вачӀа!'},
+     {ru:'Беги!',av:'Векерун а!'},{ru:'Стой!',av:'ЧӀа!'},{ru:'Садись сюда (мальчику)',av:'Гьанив гӀодов чӀа'},
+     {ru:'Пойдём поиграем!',av:'Расандизе рилълъа!'},{ru:'Иди ложись (мальчику)',av:'Вегизе вахъа'},
+     {ru:'Ты голоден?',av:'Мун вакъун вугищ?'},{ru:'Ты голодна?',av:'Мун якъун йигищ?'},
+     {ru:'Хочешь пить? (мальчику)',av:'Мун къечон вугищ?'},{ru:'Хочешь воды?',av:'Дуе лъим бокьун бугищ?'},
+     {ru:'Иди кушать! (мальчику)',av:'Кваназе вачӀа!'},{ru:'Иди кушать! (девочке)',av:'Кваназе ячӀа!'},
+     {ru:'Перед едой вымой руки',av:'Кваналалде цебе кверал чуре'},{ru:'Поешь ещё',av:'Дагьавги кванай'},
+     {ru:'Пей воду!',av:'Лъим гьекъе!'},{ru:'Дай мне!',av:'Кье дие!'},{ru:'Возьми!',av:'Босе!'},
+     {ru:'Принеси сюда!',av:'Гьанибе босе!'}]),tag:'с ребёнком'};},
+ kids2(){return {...pick([
+     {ru:'Нельзя!',av:'Бегьуларо!'},{ru:'Можно.',av:'Бегьула.'},{ru:'Можно?',av:'Бегьилищ?'},
+     {ru:'Хватит!',av:'ГӀела!'},{ru:'Хватит спать! (мальчику)',av:'ГӀела кьижарав!'},
+     {ru:'Замолчи! (мальчику)',av:'ВуцӀцӀа!'},{ru:'Замолчи! (девочке)',av:'ЮцӀцӀа!'},
+     {ru:'Не плачь, дорогая!',av:'ГӀодуге, хирияй!'},{ru:'Не трогай!',av:'Хъваге!'},
+     {ru:'Осторожно!',av:'Воре!'},{ru:'Ах ты, озорник!',av:'ГӀай, гавуря!'},{ru:'Не хулигань!',av:'Хулиганлъи гьабуге!'},
+     {ru:'Ах, молодец!',av:'ГӀай, бахӀарчия!'},{ru:'Отлично!',av:'ЦӀакъ лъикӀ!'},
+     {ru:'Ты хорошая!',av:'Мун лъикӀай йиго!'},{ru:'Ты хороший!',av:'Мун лъикӀав вуго!'},
+     {ru:'золотко',av:'меседил горо'},{ru:'ягодка',av:'карул горо'},{ru:'душа моя',av:'дир дарман'},
+     {ru:'свет мой, милый мой',av:'дир канлъи'},{ru:'сынок! (обращение)',av:'васав!'},{ru:'доченька! (обращение)',av:'ясай!'}]),tag:'с ребёнком'};},
  talk(){return pick([GEN.greet(),GEN.copula(),GEN.possess(),GEN.num(),GEN.past(),GEN.quest(),GEN.loan()]);},
  vocab(words){const w=pick(words);return {ru:w.ru,av:w.av,tag:'слова'};},
  // GENUINELY COMBINED sentences: each output exercises 2-4 grammar features at once
@@ -571,6 +617,7 @@ function openLesson(id){const l=DATA.lessons.find(x=>x.id===id);if(!l)return;cur
     <div class="btnrow" style="margin-top:14px">
       <button class="btn grn" onclick="finishLesson('${l.id}')">Урок пройден ✓</button>
       ${nextLessonBtn(l.id)}</div>`;
+  exMount();
   if(l.drill)drillMount('lesson',l.drill,'L:'+l.id,l.t);
   lessonOpen=true;showBack(true);window.scrollTo(0,0);
 }
@@ -586,14 +633,76 @@ function exHTML(lid,e,i){const eid=lid+'_e'+i;
     const idx=e.opts.map((_,k)=>k);
     for(let j=idx.length-1;j>0;j--){const r=Math.floor(Math.random()*(j+1));const t=idx[j];idx[j]=idx[r];idx[r]=t;}
     const opts=idx.map(k=>e.opts[k]), ansPos=idx.indexOf(e.a);
-    return `<div class="card tight"><div style="font-weight:600;margin-bottom:6px">${esc(e.q)}</div>
+    return `<div class="card tight"><div class="exk">${e.k==='tr'?'что значит?':e.k==='gap'?'вставь пропуск':'выбери ответ'}</div><div style="font-weight:600;margin-bottom:6px">${esc(e.q)}</div>
     ${opts.map((o,k)=>`<button class="opt" id="${eid}_${k}" onclick="ansMcq('${lid}','${eid}',${k},${ansPos})">${esc(o)}</button>`).join('')}
     <div class="feedback" id="${eid}_fb"></div></div>`;}
-  if(e.t==='say'){return `<div class="card tight"><div style="font-weight:600;margin-bottom:6px">🗣️ ${esc(e.q)}</div>
+  if(e.t==='say'){return `<div class="card tight"><div class="exk">скажи вслух</div><div style="font-weight:600;margin-bottom:6px">🗣️ ${esc(e.q)}</div>
     <button class="btn blue sm" onclick="$('${eid}_a').style.display='block'">Показать ответ</button>
     <div id="${eid}_a" style="display:none;margin-top:8px" class="av">${esc(e.ans)}</div></div>`;}
+  if(e.t==='build'){ // tap word tiles into the right order
+    const toks=tokens(e.ans), pool=shuffle(toks.concat(e.extra||[]));
+    EXS[eid]={t:'build',lid,ans:e.ans,pool,picked:[],done:false};
+    return `<div class="card tight"><div class="exk">собери фразу</div><div style="font-weight:600;margin-bottom:6px">🧩 ${esc(e.q)}</div>
+      <div class="tiles ansz" id="${eid}_ans"></div><div class="tiles" id="${eid}_pool"></div>
+      <div class="btnrow"><button class="btn blue sm" onclick="buildCheck('${eid}')">Проверить</button>
+      <button class="btn ghost sm" onclick="buildReset('${eid}')">↺ Заново</button></div>
+      <div class="feedback" id="${eid}_fb"></div></div>`;}
+  if(e.t==='type'){
+    EXS[eid]={t:'type',lid,ans:e.ans,alt:e.alt||[],done:false};
+    return `<div class="card tight"><div class="exk">напиши по-аварски</div><div style="font-weight:600;margin-bottom:6px">⌨️ ${esc(e.q)}</div>
+      <input type="text" id="${eid}_in" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="по-аварски… (палочка: Ӏ, I или 1)" onkeydown="if(event.key==='Enter')typeCheck('${eid}')">
+      <div class="btnrow" style="margin-top:8px"><button class="btn blue sm" onclick="typeCheck('${eid}')">Проверить</button>
+      <button class="btn ghost sm" onclick="typeShow('${eid}')">Не знаю</button></div>
+      <div class="feedback" id="${eid}_fb"></div></div>`;}
+  if(e.t==='match'){
+    const L=shuffle(e.pairs.map((p,k)=>k)), R=shuffle(e.pairs.map((p,k)=>k));
+    EXS[eid]={t:'match',lid,pairs:e.pairs,sel:null,left:0,miss:0,done:false};
+    return `<div class="card tight"><div class="exk">найди пары</div><div style="font-weight:600;margin-bottom:6px">🔗 ${esc(e.q||'Соедини слово с переводом')}</div>
+      <div class="mgrid"><div>${L.map(k=>`<button class="opt av" id="${eid}_l${k}" onclick="matchTap('${eid}','l',${k})">${esc(e.pairs[k][0])}</button>`).join('')}</div>
+      <div>${R.map(k=>`<button class="opt" id="${eid}_r${k}" onclick="matchTap('${eid}','r',${k})">${esc(e.pairs[k][1])}</button>`).join('')}</div></div>
+      <div class="feedback" id="${eid}_fb"></div></div>`;}
+  if(e.t==='read'){ // a short text + comprehension question
+    const idx=e.opts.map((_,k)=>k);const sh=shuffle(idx);const ansPos=sh.indexOf(e.a);
+    return `<div class="card tight"><div class="exk">прочитай и ответь</div><div style="font-weight:600;margin-bottom:6px">📖 ${esc(e.title||'Прочитай')}</div>
+      <div class="rtext" id="${eid}_t">${e.text.map(l=>`<div class="av">${esc(l[0])}</div><div class="ru">${esc(l[1])}</div>`).join('')}</div>
+      <button class="btn ghost sm" onclick="$('${eid}_t').classList.toggle('tr')">Перевод</button>
+      <div style="font-weight:600;margin:8px 0 2px">${esc(e.q)}</div>
+      ${sh.map((k,j)=>`<button class="opt" id="${eid}_${j}" onclick="ansMcq('${lid}','${eid}',${j},${ansPos})">${esc(e.opts[k])}</button>`).join('')}
+      <div class="feedback" id="${eid}_fb"></div></div>`;}
   return '';
 }
+/* ---- interactive exercise state ---- */
+const EXS={};
+function tokens(s){return s.split(/\s+/).filter(Boolean);}
+function normTok(s){return (s||'').toLowerCase().replace(/[1lіiI|!ӏ]/g,'ӏ').replace(/ё/g,'е').replace(/[^а-яӏ]/g,'');}
+function normPhrase(s){return tokens(s).map(normTok).filter(Boolean).join(' ');}
+function buildDraw(eid){const x=EXS[eid];
+  $(eid+'_ans').innerHTML=x.picked.map((k,j)=>`<button class="tile" onclick="buildTap('${eid}',${j},1)">${esc(x.pool[k])}</button>`).join('');
+  $(eid+'_pool').innerHTML=x.pool.map((t,k)=>x.picked.includes(k)?'':`<button class="tile" onclick="buildTap('${eid}',${k},0)">${esc(t)}</button>`).join('');}
+function buildTap(eid,k,back){const x=EXS[eid];if(x.done)return;
+  if(back)x.picked.splice(k,1);else x.picked.push(k);buildDraw(eid);}
+function buildReset(eid){const x=EXS[eid];if(x.done)return;x.picked=[];buildDraw(eid);$(eid+'_fb').textContent='';}
+function buildCheck(eid){const x=EXS[eid];if(x.done||!x.picked.length)return;
+  const got=x.picked.map(k=>x.pool[k]).join(' ');const ok=normPhrase(got)===normPhrase(x.ans);
+  x.done=true;recLesson(x.lid,ok);
+  document.querySelectorAll('#'+eid+'_ans .tile').forEach(b=>b.classList.add(ok?'ok':'bad'));
+  const fb=$(eid+'_fb');fb.textContent=ok?'Верно! ✓':'Правильно: '+x.ans;fb.className='feedback '+(ok?'ok':'no');}
+function typeCheck(eid){const x=EXS[eid];const inp=$(eid+'_in');if(x.done||!inp.value.trim())return;
+  const v=normPhrase(inp.value), ok=[x.ans].concat(x.alt).some(a=>normPhrase(a)===v);
+  const near=!ok&&[x.ans].concat(x.alt).some(a=>normPhrase(a).replace(/ӏ/g,'')===v.replace(/ӏ/g,''));
+  const fb=$(eid+'_fb');
+  if(near){fb.textContent='Почти! Проверь палочку Ӏ (кӀ, тӀ, гӀ…)';fb.className='feedback no';return;}
+  x.done=true;recLesson(x.lid,ok);fb.textContent=ok?'Верно! ✓ '+x.ans:'Правильно: '+x.ans;fb.className='feedback '+(ok?'ok':'no');}
+function typeShow(eid){const x=EXS[eid];if(x.done)return;x.done=true;recLesson(x.lid,false);
+  const fb=$(eid+'_fb');fb.textContent='Ответ: '+x.ans;fb.className='feedback no';}
+function matchTap(eid,side,k){const x=EXS[eid];if(x.done)return;const b=$(eid+'_'+side+k);if(b.classList.contains('done'))return;
+  if(!x.sel||x.sel.side===side){if(x.sel)$(eid+'_'+x.sel.side+x.sel.k).classList.remove('sel');x.sel={side,k};b.classList.add('sel');return;}
+  const a=x.sel;x.sel=null;$(eid+'_'+a.side+a.k).classList.remove('sel');
+  if(a.k===k){[$(eid+'_l'+k),$(eid+'_r'+k)].forEach(e=>{e.classList.add('correct','done');});x.left++;
+    if(x.left===x.pairs.length){x.done=true;recLesson(x.lid,x.miss===0);const fb=$(eid+'_fb');
+      fb.textContent=x.miss?'Готово (ошибок: '+x.miss+')':'Все пары верно! ✓';fb.className='feedback '+(x.miss?'no':'ok');}}
+  else{x.miss++;const o=$(eid+'_'+a.side+a.k);[b,o].forEach(e=>{e.classList.add('wrong');setTimeout(()=>e.classList.remove('wrong'),450);});}}
+function exMount(){Object.keys(EXS).forEach(eid=>{if(EXS[eid].t==='build'&&$(eid+'_ans'))buildDraw(eid);});}
 function ansMcq(lid,eid,k,a){const ok=k===a;
   $(eid+'_'+k).classList.add(ok?'correct':'wrong');
   if(!ok)$(eid+'_'+a).classList.add('correct');
@@ -851,7 +960,7 @@ function gramHTML(){return `
   <div class="callout b"><b>Нет вежливого «вы».</b> Даже к старшим — <b>мун</b> (ты). «Вы» (нуж) — только про многих.</div>
   <div class="hd"><span class="n">3</span><b>Глагол: окончания</b></div>
   <table class="vguide">
-   <tr><td class="v">‑ула/‑уна</td><td>настоящее</td><td>цӀалула «читает»</td></tr>
+   <tr><td class="v">‑ла (‑ула/‑ала/‑ола)</td><td>настоящее</td><td>цӀалула «читает», кванала «ест»</td></tr>
    <tr><td class="v">‑ана/‑на</td><td>прошедшее</td><td>цӀалана «читал»</td></tr>
    <tr><td class="v">‑ила/‑ина</td><td>будущее</td><td>цӀалила «прочтёт»</td></tr>
    <tr><td class="v">‑ро</td><td>не (наст./буд.)</td><td>цӀалуларо «не читает»</td></tr>
@@ -888,7 +997,7 @@ function gramHTML(){return `
   <div class="hd"><span class="n">6</span><b>Формы глагола (подробно)</b></div>
   <details><summary>Времена и наклонения</summary>
    <table class="vguide">
-    <tr><td class="v">‑ула/‑уна</td><td>настоящее</td><td>цӀалула «читает»</td></tr>
+    <tr><td class="v">‑ла (‑ула/‑ала/‑ола)</td><td>настоящее</td><td>цӀалула «читает», кванала «ест»</td></tr>
     <tr><td class="v">‑ана/‑на</td><td>прошедшее</td><td>цӀалана «читал»</td></tr>
     <tr><td class="v">‑ила/‑ина</td><td>будущее</td><td>цӀалила «прочтёт»</td></tr>
     <tr><td class="v">‑ан</td><td>прош. от наст. («раньше делал»)</td><td>цӀалулаан</td></tr>
@@ -924,13 +1033,13 @@ function gramHTML(){return `
     <tr><td class="v">‑арабани</td><td>«если бы было»</td><td>букӀ‑арабани</td></tr>
     <tr><td class="v">‑ебани (‑чӀ…)</td><td>«если бы не было»</td><td>букӀинчӀ‑ебани</td></tr></table></details>
   <div class="callout b"><b>Инфинитив ‑изе или ‑ине.</b> Большинство глаголов на <b>‑изе</b>; часть — на <b>‑ине</b>
-    (ине, вачӀине, ретӀине, бачине). Спрягаются одинаково. Но не путай: <b>бахъизе</b> «получаться» ≠
+    (ине, вачӀине, ретӀине, бачине). Спрягаются одинаково. Но не путай: <b>бахъизе</b> «снимать, вытаскивать» ≠
     <b>бахъине</b> «вставать»!</div>
   <div class="callout g"><b>Эргатив подробно (Атаев).</b> Имена и люди → <b>‑ца</b> (ГӀали‑ца, Том‑ица).
     Указательные и прилагательные — по классу косвенной основы: I <b>‑с</b> (гьес «он»),
     II/III <b>‑лъ</b> (гьелъ «она/оно»), мн. <b>‑з</b> (гьез «они»). Женский и «вещный» класс тяготеют к ‑лъ.</div>
   <div class="callout b"><b>Глагол «ине» (идти)</b> — без классного показателя, одинаков для всех:
-    Дун ине, Дой ине. А «приходить» — с показателем: вачӀине / йачӀине / бачӀине.</div>`;
+    Дун уна, Дой уна («Дун ине вуго» — «я собираюсь уйти»). А «приходить» — с показателем: вачӀине / ячӀине / бачӀине.</div>`;
 }
 
 /* ---------------- install / platform ---------------- */

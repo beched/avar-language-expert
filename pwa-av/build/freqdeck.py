@@ -230,6 +230,53 @@ def senses_of(av, ru=None):  # the word's OTHER meanings (of the matching homony
         return None
     return None
 
+# --- sense-aware synonyms ----------------------------------------------------
+# A synonym must share the card's MEANING, not just one Russian word: «мера» (measure)
+# is not «мера» (step taken); «но» (but) is not «но!» (giddy-up). Its example must come
+# from the very sense that matched, and words built on the card's own stem are not
+# synonyms (ислам → исламияб).
+EXS = {}         # (eid, sense_idx) -> [(av, ru, len)] shortest-first
+for eid, si, av, ru in cur.execute("SELECT entry_id, sense_idx, av, ru FROM examples WHERE av IS NOT NULL AND ru IS NOT NULL"):
+    e = clean_example(av, ru)
+    if e: EXS.setdefault((eid, si), []).append(e)
+for _k in EXS: EXS[_k].sort(key=lambda e: e[2])
+REV2 = {}        # russian term -> [(headword, eid, sense_idx, gloss)]
+for hw, eid, si, ru in cur.execute(
+        "SELECT e.headword, e.id, s.sense_idx, s.ru_text FROM senses s JOIN entries e ON s.entry_id=e.id WHERE s.ru_text IS NOT NULL"):
+    if " " in hw or "-" in hw: continue
+    for term in re.split(r"[;,.]", ru.lower()):
+        term = term.strip()
+        if term: REV2.setdefault(term, []).append((hw, eid, si, ru))
+def same_stem(a, b):
+    a, b = kp(a), kp(b)
+    n = min(len(a), len(b))
+    if n < 3: return a == b
+    s = max(3, n - 2)
+    return a[:s] == b[:s]
+def sense_alts(key, gloss, minfreq, limit):
+    terms = [t for t in re.split(r"[;,]", (gloss or "").lower()) if t.strip()]
+    terms = [t.strip() for t in terms]
+    if not terms: return []
+    t0, cset = terms[0], set(terms)
+    out, seen = [], {key}
+    for hw, eid, si, g in sorted(REV2.get(t0, []), key=lambda c: -word_freq(c[0])):
+        kk = kp(hw)
+        if kk in seen or same_stem(kk, key) or word_freq(hw) < minfreq: continue
+        if RARE_RE.search(LABELS.get((eid, si), "")): continue
+        if "междометие" in LABELS.get((eid, si), ""): continue   # «но!» to a horse is not «но»
+        aterms = [t.strip() for t in re.split(r"[;,.]", g.lower()) if t.strip()]
+        if t0 not in aterms[:3]: continue
+        shared = cset & set(aterms)
+        if not (len(shared) >= 2 or len(aterms) == 1 or (len(cset) == 1 and len(aterms) <= 2)):
+            continue
+        seen.add(kk)
+        o = {"av": normpal(hw)}
+        ex = EXS.get((eid, si))
+        if ex: o["ex"] = {"av": normpal(ex[0][0]), "ru": ex[0][1]}
+        out.append(o)
+        if len(out) >= limit: break
+    return out
+
 # --- reverse index: russian word -> candidate Avar headwords (single word) ---
 REV = {}
 for hw, eid, ru in cur.execute(
@@ -326,7 +373,7 @@ def best_avar(ru_word, cands):
     alts, seen = [], {kp(primary)}
     for s, fr, av in scored:
         if fr < 3: continue                # only reasonably-used synonyms
-        if kp(av) in seen: continue
+        if kp(av) in seen or same_stem(av, primary): continue
         seen.add(kp(av)); alts.append(alt_obj(av, ru_word))
         if len(alts) >= 2: break
     return primary, alts
@@ -438,11 +485,7 @@ for key, fr in sorted(HK_FREQ.items(), key=lambda x: -x[1]):
     if everyday_freq(av) < EVERYDAY_MIN: continue          # skip news-only formal words
     seen_all.add(key); covered.add(terms[0])
     entry = {"ru": ", ".join(terms[:2])[:32], "av": av, "pos": p}
-    a2 = []
-    for c in sorted(REV.get(terms[0], set()), key=lambda h: -word_freq(h)):
-        if " " in c or "-" in c or kp(c) == key or word_freq(c) < 8: continue
-        a2.append(alt_obj(c, terms[0]))
-        if len(a2) >= 2: break
+    a2 = sense_alts(key, ", ".join(terms), 8, 2)
     if a2: entry["alts"] = a2
     fm = forms_of(av, terms[0])
     if fm and len(fm) > 1: entry["forms"] = [normpal(x) for x in fm]
@@ -490,15 +533,8 @@ for eid, fr in sorted(LEMMA_FREQ.items(), key=lambda x: -x[1]):   # common entri
     ex = pick_example(eid, fs[1] if fs else None)
     if ex: e["ex"] = {"av": normpal(ex[0]), "ru": ex[1]}
     if fs:
-        terms = gloss_terms(fs[1])
-        if terms:
-            a = []
-            for c in sorted(REV.get(terms[0], set()), key=lambda h: -word_freq(h)):
-                if " " in c or "-" in c or kp(c) == key: continue
-                if word_freq(c) < 4: continue
-                a.append(alt_obj(c, terms[0]))
-                if len(a) >= 2: break
-            if a: e["alts"] = a
+        a = sense_alts(key, fs[1], 4, 2)
+        if a: e["alts"] = a
     # homograph (сон «год» / сон «вчера»): record which meaning these forms and example
     # belong to, so build.py does not attach them to a card with the other meaning
     if e and fs and len({FIRSTSENSE.get(x, (0, ""))[1] for _, x in HK_EIDS.get(key, [])}) > 1:
